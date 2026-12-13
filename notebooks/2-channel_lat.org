@@ -87,8 +87,8 @@ plt.plot(audios[0])
 
 #+RESULTS:
 :RESULTS:
-| <matplotlib.lines.Line2D | at | 0x737c8afabb90> | <matplotlib.lines.Line2D | at | 0x737c834812d0> |
-[[file:./.ob-jupyter/fe2a774bd7785fc23920cdf7f1ac4fa8fb105610.png]]
+| <matplotlib.lines.Line2D | at | 0x790ca89f8d90> | <matplotlib.lines.Line2D | at | 0x790ca8a151d0> |
+[[file:./.ob-jupyter/148e28e1afe190bc618fa7ce269fc7a5a8c89f58.png]]
 :END:
 
 
@@ -158,9 +158,10 @@ _ = plt.plot(ccs)
 
 #+RESULTS:
 :RESULTS:
-[[file:./.ob-jupyter/d0ea2668800d99b02bfa372450f4266f3d3b4039.png]]
-[[file:./.ob-jupyter/06466c79b1d4570309dad46a691371914e565340.png]]
+[[file:./.ob-jupyter/e8ea026e62a75a8cbe6468e16cad10b47e2d6639.png]]
+[[file:./.ob-jupyter/315cf28d3c6fcca8d117d965eadfa917264bf525.png]]
 :END:
+
 
 #+begin_src python
 np.diff(oc[1:]).flatten() - ccs[1:]
@@ -235,6 +236,9 @@ for c, i in zip(np.array(cf)[sortidx], np.array(of)[sortidx]):
         out.append((res, i))
 #+end_src
 
+#+RESULTS:
+
+
 #+begin_src python
 import queue
 from collections import deque
@@ -242,7 +246,6 @@ from collections import deque
 import numpy as np
 import sounddevice as sd
 from loopmate.utils import CLAVE, StreamTime, channels_to_int
-from onset_fingerprinting import multilateration
 from onset_fingerprinting.detection import AmplitudeOnsetDetector
 from onset_fingerprinting.realtime import config
 from onset_fingerprinting.realtime import actions
@@ -256,11 +259,12 @@ class PlayRec:
     and list of audio tracks to loop, and the global action queue.
     """
 
-    def __init__(self, rec_audio, om):
+    def __init__(self, rec_audio, om, sr):
         self.current_index = 0
         # Always record audio buffers so we can easily look back for loopables
         self.rec_audio = rec_audio
         self.om = om
+        self.sr = sr
 
         # Global actions applied to fully mixed audio
         self.actions = actions.Actions()
@@ -353,11 +357,11 @@ class PlayRec:
         beginning of the current audio block/frame.
         """
         t = self.stream.time
-        samples_since = round(self.callback_time.timediff(t) * config.SR)
+        samples_since = round(self.callback_time.timediff(t) * self.sr)
         return (
             self.rec_audio.counter
             + samples_since
-            + round(self.callback_time.input_delay * config.SR)
+            + round(self.callback_time.input_delay * self.sr)
         ), samples_since
 #+end_src
 
@@ -365,7 +369,7 @@ class PlayRec:
 n = 1024
 channels = 2
 audio = CircularArray(np.ndarray((n, channels), dtype=np.float32), 0, 0)
-pr = PlayRec(audio, OnsetMatcher())
+pr = PlayRec(audio, OnsetMatcher(), sr)
 s0 = actions.Sample([actions.Bounds(x=(-np.inf, 0))], CLAVE)
 s1 = actions.Sample([actions.Bounds(x=(1, np.inf))], resample(CLAVE, 10000))
 pr.actions.append(s0)
@@ -376,7 +380,31 @@ pr.actions.append(s1)
 pr.start()
 #+end_src
 
-
+#+RESULTS:
+#+begin_example
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=6391, priority=1, spawn=None)
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=6391, priority=1, spawn=None)
+ALSA lib pcm.c:8570:(snd_pcm_recover) underrun occurred
+output underflow
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=6391, priority=1, spawn=None)
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=10000, priority=1, spawn=None)
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=10000, priority=1, spawn=None)
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=10000, priority=1, spawn=None)
+output underflow
+ALSA lib pcm.c:8570:(snd_pcm_recover) underrun occurred
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=6391, priority=1, spawn=None)
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=6391, priority=1, spawn=None)
+ALSA lib pcm.c:8570:(snd_pcm_recover) underrun occurred
+output underflow
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=10000, priority=1, spawn=None)
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=10000, priority=1, spawn=None)
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=6391, priority=1, spawn=None)
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=6391, priority=1, spawn=None)
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=10000, priority=1, spawn=None)
+consumed Sample(bounds=[Bounds()], countdown=0, loop=False, n=10000, priority=1, spawn=None)
+ALSA lib pcm.c:8570:(snd_pcm_recover) underrun occurred
+output underflow
+#+end_example
 #+begin_src python
 pr.stop()
 #+end_src
